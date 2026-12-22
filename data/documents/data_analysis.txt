@@ -1,0 +1,5 @@
+Data analysis is the process of collecting, cleaning, transforming, exploring, and interpreting data to discover useful information.
+
+Common tools used for data analysis include Python, SQL, Excel, Power BI, and R.
+
+Data cleaning can include handling missing values, removing duplicates, correcting data types, and identifying outliers.

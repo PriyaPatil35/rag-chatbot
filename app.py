@@ -1,145 +1,226 @@
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
-from langchain_community.document_loaders import TextLoader
+
+from langchain_community.document_loaders import (
+    TextLoader,
+    PyPDFLoader,
+    Docx2txtLoader,
+)
+
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_huggingface import HuggingFaceEmbeddings
+
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
+
 from langchain_chroma import Chroma
-from langchain_google_genai import ChatGoogleGenerativeAI
 
 
-# Load API key
+# =========================================================
+# 1. LOAD ENVIRONMENT VARIABLES
+# =========================================================
+
 load_dotenv()
 
-api_key = os.getenv("GOOGLE_API_KEY")
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 
-if not api_key:
-    raise ValueError("GOOGLE_API_KEY not found in .env file")
-
-
-# 1. Load document
-loader = TextLoader("data/college_info.txt")
-documents = loader.load()
-
-print("Number of documents:", len(documents))
+if not GOOGLE_API_KEY:
+    raise ValueError(
+        "GOOGLE_API_KEY not found in .env file."
+    )
 
 
-# 2. Split document
+# =========================================================
+# 2. PROJECT PATHS
+# =========================================================
+
+BASE_DIR = Path(__file__).resolve().parent
+
+DOCUMENTS_DIR = BASE_DIR / "data" / "documents"
+
+CHROMA_DIR = BASE_DIR / "chroma_db"
+
+
+# =========================================================
+# 3. CHECK DOCUMENT FOLDER
+# =========================================================
+
+if not DOCUMENTS_DIR.exists():
+    DOCUMENTS_DIR.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    raise FileNotFoundError(
+        f"Document folder was created at:\n{DOCUMENTS_DIR}\n\n"
+        "Please put your TXT, PDF or DOCX files inside this folder "
+        "and run the program again."
+    )
+
+
+# =========================================================
+# 4. LOAD DOCUMENTS
+# =========================================================
+
+def load_documents():
+
+    documents = []
+
+    supported_extensions = {
+        ".txt",
+        ".pdf",
+        ".docx"
+    }
+
+    files = [
+        file
+        for file in DOCUMENTS_DIR.rglob("*")
+        if file.is_file()
+        and file.suffix.lower() in supported_extensions
+    ]
+
+    if not files:
+        raise FileNotFoundError(
+            f"No supported documents found in:\n{DOCUMENTS_DIR}\n\n"
+            "Supported formats: TXT, PDF, DOCX"
+        )
+
+    print("\n========== LOADING DOCUMENTS ==========\n")
+
+    for file_path in files:
+
+        try:
+
+            extension = file_path.suffix.lower()
+
+            if extension == ".txt":
+
+                loader = TextLoader(
+                    str(file_path),
+                    encoding="utf-8"
+                )
+
+            elif extension == ".pdf":
+
+                loader = PyPDFLoader(
+                    str(file_path)
+                )
+
+            elif extension == ".docx":
+
+                loader = Docx2txtLoader(
+                    str(file_path)
+                )
+
+            else:
+                continue
+
+            loaded_documents = loader.load()
+
+            for document in loaded_documents:
+
+                document.metadata["source"] = file_path.name
+
+                document.metadata["file_path"] = str(
+                    file_path
+                )
+
+            documents.extend(
+                loaded_documents
+            )
+
+            print(
+                f"Loaded successfully: {file_path.name}"
+            )
+
+        except Exception as error:
+
+            print(
+                f"ERROR loading {file_path.name}: {error}"
+            )
+
+    print(
+        f"\nTotal loaded document pages/files: "
+        f"{len(documents)}"
+    )
+
+    return documents
+
+
+# =========================================================
+# 5. LOAD ALL DOCUMENTS
+# =========================================================
+
+documents = load_documents()
+
+
+# =========================================================
+# 6. SPLIT DOCUMENTS INTO CHUNKS
+# =========================================================
+
+print("\n========== SPLITTING DOCUMENTS ==========\n")
+
 text_splitter = RecursiveCharacterTextSplitter(
-    chunk_size=500,
-    chunk_overlap=50
+    chunk_size=1000,
+    chunk_overlap=200
 )
 
-chunks = text_splitter.split_documents(documents)
+chunks = text_splitter.split_documents(
+    documents
+)
 
-print("Number of chunks:", len(chunks))
-
-
-# 3. Create embeddings
-embeddings = HuggingFaceEmbeddings(
-    model_name="sentence-transformers/all-MiniLM-L6-v2"
+print(
+    f"Total chunks created: {len(chunks)}"
 )
 
 
-# 4. Create vector database
+# =========================================================
+# 7. CREATE GEMINI EMBEDDINGS
+# =========================================================
+
+print("\n========== CREATING EMBEDDINGS ==========\n")
+
+embeddings = GoogleGenerativeAIEmbeddings(
+    model="models/gemini-embedding-001",
+    google_api_key=GOOGLE_API_KEY
+)
+
+
+# =========================================================
+# 8. CREATE / UPDATE CHROMA DATABASE
+# =========================================================
+
+print("\n========== CREATING VECTOR DATABASE ==========\n")
+
 vectorstore = Chroma.from_documents(
     documents=chunks,
     embedding=embeddings,
-    persist_directory="./chroma_db"
-)
-
-print("Vector database created successfully!")
-
-
-# 5. Create retriever
-retriever = vectorstore.as_retriever(
-    search_kwargs={"k": 3}
+    persist_directory=str(CHROMA_DIR)
 )
 
 
-# 6. Create Gemini LLM
-llm = ChatGoogleGenerativeAI(
-  model="gemini-3.6-flash",
-    temperature=0
+# =========================================================
+# 9. SUCCESS MESSAGE
+# =========================================================
+
+print("\n==========================================")
+print("VECTOR DATABASE CREATED SUCCESSFULLY!")
+print("==========================================")
+
+print(
+    f"\nDocuments folder:\n{DOCUMENTS_DIR}"
 )
 
+print(
+    f"\nChroma database:\n{CHROMA_DIR}"
+)
 
-# 7. Chat history
+print(
+    f"\nNumber of documents/pages: {len(documents)}"
+)
 
-chat_history = []
+print(
+    f"Number of chunks: {len(chunks)}"
+)
 
-# 8. Interactive chatbot
-
-while True:
-
-    question = input("\nYou: ")
-
-    # Exit chatbot
-    if question.lower() in ["exit", "quit", "bye"]:
-        print("Chatbot: Goodbye!")
-        break
-
-    # 9. Retrieve relevant documents
-    retrieved_docs = retriever.invoke(question)
-
-    context = "\n\n".join(
-        doc.page_content for doc in retrieved_docs
-    )
-
-    # 10. Convert chat history into text
-    history_text = ""
-
-    for user_message, bot_message in chat_history:
-        history_text += f"""
-User: {user_message}
-Assistant: {bot_message}
-"""
-
-    # 11. Create prompt
-    prompt = f"""
-You are a college information assistant.
-
-Use the provided context and conversation history
-to answer the user's question.
-
-Answer using ONLY information available in the context.
-
-If the answer is not available in the context,
-say: "I don't have enough information in the provided documents."
-
-Conversation History:
-{history_text}
-
-Context:
-{context}
-
-Current Question:
-{question}
-
-Answer:
-"""
-
-    # 12. Send to Gemini
-   response = llm.invoke(prompt)
-
-if isinstance(response.content, list):
-    answer = "".join(
-        block["text"]
-        for block in response.content
-        if block.get("type") == "text"
-    )
-else:
-    answer = response.content
-
-print("\nChatbot:", answer)
-    print("\nChatbot:", answer)
-
-    # 13. Save conversation
-    chat_history.append((question, answer))
-
-    # 14. Display sources
-    print("\nSources:")
-
-    for i, doc in enumerate(retrieved_docs):
-        print(f"\nSource {i + 1}:")
-        print(doc.page_content)
+print("\nYour RAG knowledge base is ready.")

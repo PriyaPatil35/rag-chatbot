@@ -1,0 +1,5 @@
+Artificial intelligence is a field of computer science that focuses on creating systems capable of performing tasks that normally require human intelligence.
+
+Machine learning is a subset of artificial intelligence that allows systems to learn patterns from data.
+
+Deep learning is a subset of machine learning that uses neural networks with multiple layers.

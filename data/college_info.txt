@@ -1,0 +1,30 @@
+COLLEGE INFORMATION
+
+College Name: ABC Institute of Technology
+
+Courses:
+The college offers B.Sc Data Science, BCA, B.Tech Computer Science, and MBA.
+
+B.Sc Data Science Eligibility:
+Students must have passed 12th standard with Mathematics or Statistics as one of the subjects. Admission is based on merit and applicable entrance requirements.
+
+B.Sc Data Science Duration:
+The B.Sc Data Science program is 3 years.
+
+B.Sc Data Science Fees:
+The annual tuition fee for B.Sc Data Science is Rs. 80,000.
+
+Hostel:
+The college provides separate hostel facilities for male and female students. Hostel accommodation includes Wi-Fi, electricity, water, and basic furniture.
+
+Scholarship:
+Students can apply for government scholarships and merit-based scholarships. Eligibility depends on the scholarship rules.
+
+Library:
+The college library is open from 8:00 AM to 8:00 PM on weekdays. Students can access textbooks, reference books, journals, and digital resources.
+
+Placements:
+The placement cell provides career guidance, aptitude training, technical training, and campus placement opportunities.
+
+Contact:
+The admission office is open Monday to Friday from 10:00 AM to 5:00 PM.
